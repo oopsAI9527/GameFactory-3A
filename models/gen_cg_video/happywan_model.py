@@ -27,18 +27,6 @@ SUBMIT_PATH = "/services/aigc/video-generation/video-synthesis"
 TERMINAL_STATES = ("FAILED", "CANCELED", "UNKNOWN")
 
 
-def resolve_happywan_checkpoint(backend, model, *, default: str = "happywan") -> str | None:
-    """Resolve HappyWan task fields, leaving legacy task aliases to their callers."""
-    backend = str(backend or "").strip().lower()
-    model = str(model or "").strip().lower()
-    if backend not in MODELS and model not in MODELS:
-        return None
-    if ((backend and backend not in MODELS) or (model and model not in MODELS)
-            or (backend == "happywan-prime" and model == "happywan")):
-        raise ValueError("Conflicting HappyWan task backend and model declarations")
-    return model or ("happywan-prime" if backend == "happywan-prime" else default)
-
-
 class HappyWanModel:
     """Cloud-only CG backend. ``device`` is accepted for interface parity.
 
@@ -178,10 +166,6 @@ class HappyWanModel:
             "images": [{"type": role, "sha256": cloud_api.bytes_hash(png)} for role, png in media],
         }
         return {**descriptor, "cache_key": cloud_api.request_hash(descriptor)}
-
-    def describe_request(self, request: VideoGenerationInput) -> dict[str, Any]:
-        """Describe the effective request for comparison with generated artifacts."""
-        return self._describe(request, self._parameters(request), self._media(request))
 
     def _submit(self, request: VideoGenerationInput, parameters: dict,
                 media: list[tuple[str, bytes]], store: PendingTaskStore) -> str:

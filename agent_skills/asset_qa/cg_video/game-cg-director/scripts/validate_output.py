@@ -482,15 +482,6 @@ def model_policy_errors(data: dict[str, Any], checks: dict[str, Any]) -> list[st
             errors.append(f"duration_sec {duration} is below {data['model']} minimum {minimum}")
         if isinstance(maximum, (int, float)) and duration > maximum:
             errors.append(f"duration_sec {duration} exceeds {data['model']} maximum {maximum}")
-        if checks.get("whole_seconds") and duration % 1 != 0:
-            errors.append(f"{data['model']} duration_sec must use whole seconds")
-
-    ratios = checks.get("aspect_ratios")
-    if ratios and data.get("aspect_ratio") not in ratios:
-        errors.append(f"{data['model']} aspect_ratio must be one of {', '.join(ratios)}")
-    prompt_limit = checks.get("max_prompt_chars")
-    if prompt_limit and len(data["prompt"]) > prompt_limit:
-        errors.append(f"{data['model']} prompt exceeds {prompt_limit} characters")
 
     if data.get("mode") == "reference_to_video":
         counts = {
@@ -522,10 +513,6 @@ def validate(path: Path) -> list[str]:
 
     errors = schema_errors(data, schema, schema)
     if errors or not isinstance(data, dict):
-        if isinstance(data, dict) and data.get("model") in ("happywan", "happywan-prime"):
-            for field in ("reference_video_paths", "reference_audio_paths"):
-                if field in data:
-                    errors.append(f"{data['model']} does not support {field}; use reference_image_paths")
         return errors
 
     try:

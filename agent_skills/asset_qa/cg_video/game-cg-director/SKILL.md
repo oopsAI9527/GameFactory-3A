@@ -69,9 +69,7 @@ envelopes. Do not represent several independently generated clips as one task.
    - never select or mention the excluded last-frame-only mode.
 3. Use the requested model, normalized to lowercase; otherwise use `h3`. Read
    `<REPO_PATH>/agent_skills/asset_qa/cg_video/game-cg-director/models/<model>.md`.
-   Both `happywan` and `happywan-prime` use `models/happywan.md`. Preserve the
-   exact requested model ID in the task. For either model, require image-only
-   references and report video or audio inputs before writing the envelope.
+   For `happywan-prime`, read `models/happywan.md` and keep `happywan-prime` in the task.
    If the profile does not exist, stop instead of inventing one.
 
 ## Read only the selected guidance
@@ -123,10 +121,6 @@ direction, readable performance, and the requested endpoint.
 - If duration is absent, use `opening=10`, `cutscene=12`, `ultimate=6`, or
   `promo=10`, then apply the model limit and record the final default.
 - When the model is absent, record `model:h3` in `meta.defaults_applied`.
-- For HappyWan and HappyWan Prime, use a whole number of seconds from 2 to 45.
-  The declared aspect ratio describes the intended framing. For first-frame
-  and first/last-frame requests, supply images framed for that ratio because
-  the runner uses the provider's adaptive ratio for those modes.
 - Preserve a supplied `task_id`; otherwise create a short stable ID from the
   subject, scene, mode, and a numeric suffix.
 - Preserve a supplied integer `seed`; otherwise omit it.

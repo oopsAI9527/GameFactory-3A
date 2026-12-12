@@ -103,9 +103,8 @@ ignores the remaining directing metadata. Do not weaken the task row because
 one backend supports fewer inputs. Preserve existing JSONL rows and replace a
 matching `task_id` only for an explicit revision.
 
-The Runner selects model and aspect ratio per process. It does not check the
-JSONL `model` or `backend` against the selected model. For mixed tasks, use
-`--task-id` and match the flags below to each row before a paid run:
+The Runner selects model and aspect ratio per process. Invoke one task at a time
+when a JSONL contains mixed execution configurations:
 
 | Envelope model | Runner selection |
 |---|---|
@@ -114,9 +113,8 @@ JSONL `model` or `backend` against the selected model. For mixed tasks, use
 | `happywan` | `--backend happywan --ckpt happywan` |
 | `happywan-prime` | `--backend happywan --ckpt happywan-prime` |
 
-Pass `--ratio` for Seedance and for HappyWan text or reference-image tasks.
-HappyWan uses adaptive ratio for first-frame and first/last-frame tasks. For
-local H3, translate the ratio to
+Pass the task's aspect ratio with `--ratio` for Seedance and for HappyWan text-to-video
+or reference-image tasks. For local H3, translate the ratio to
 an explicitly selected `--width` and `--height` supported by the installation;
 do not silently ignore the envelope value. Then run the standard pipeline with
 an explicit task file and run ID:
@@ -129,11 +127,10 @@ python pipeline/assets_gen/gen_cg_video/run.py \
   <backend-and-format-options>
 ```
 
-For either HappyWan checkpoint, use `reference_image_paths` only. Director and
-Browser Serving reject video and audio references. The CLI ignores those fields.
-
-The pipeline produces one `video.mp4` per task; assembling several clips into
-one edited master is a separate post-production step.
+Video and audio references may be authored where the model profile allows
+them, but the current Operator does not pass them to the model. The current pipeline
+produces one `video.mp4` per task; assembling several clips into one edited
+master is a separate post-production step.
 
 ## Shared modes
 
@@ -153,7 +150,7 @@ rather than silently routing the request to a different model.
 | Backend/runtime | Text | First frame | First + last | Reference images | Best fit |
 |---|---:|---:|---:|---:|---|
 | Seedance 2.0 cloud API | yes | yes | yes | yes | High-quality cloud generation across all shared modes |
-| HappyWan and HappyWan Prime cloud API | yes | yes | yes | yes | DashScope workspace with image references |
+| HappyWan and HappyWan Prime cloud API | yes | yes | yes | yes | Cloud generation through Alibaba Cloud Model Studio |
 | MiniMax Hailuo 2.3 API | yes | yes | no | no | Cloud T2V and I2V only |
 | MiniMax H3 local / ComfyUI | yes | yes | yes | yes | Local controlled generation with substantial hardware and storage |
 
@@ -162,19 +159,17 @@ path needs a capable NVIDIA GPU, a compatible CUDA/PyTorch stack, large RAM/VRAM
 and approximately 40 GiB free cache space for common modes (about 60 GiB if
 reference-to-video is also required).
 
-Prefer the cloud APIs in the order Seedance 2.0, then MiniMax Hailuo 2.3.
-HappyWan and HappyWan Prime are also available for projects with an Alibaba Cloud
-Model Studio workspace. Local MiniMax H3 remains the fallback for a declined
-budget or an offline requirement. Video is the most expensive asset type here
-and is billed per generated second, so
+**Prefer the cloud APIs — Seedance 2.0, then MiniMax Hailuo 2.3** — with local
+MiniMax H3 as the fallback for a declined budget or an offline requirement. Video
+is the most expensive asset type here and is billed per generated second, so
 before the first call **pause and follow *Paid cloud backend* in
 `<REPO_PATH>/agent_skills/asset_qa/README.md`**: send the purchase/API-key page
-(<https://modelstudio.console.alibabacloud.com/> for HappyWan,
-<https://console.volcengine.com/ark> for Seedance,
+(<https://console.volcengine.com/ark> for Seedance,
+<https://modelstudio.console.alibabacloud.com/> for HappyWan,
 <https://platform.minimax.io/user-center/basic-information/interface-key> for
 MiniMax), state the estimated cost as clips × duration × resolution including
-retries, ask the user to buy access and configure `DASHSCOPE_API_KEY`,
-`ARK_API_KEY`, or `MINIMAX_API_KEY`, and wait for an explicit answer.
+retries, ask the user to buy access and supply `ARK_API_KEY`, `DASHSCOPE_API_KEY`, or
+`MINIMAX_API_KEY`, and wait for an explicit answer.
 
 ## Common CLI usage
 
@@ -285,48 +280,32 @@ python pipeline/assets_gen/gen_cg_video/run.py \
   --prompt "A cinematic establishing shot of a floating city."
 ```
 
-## HappyWan and HappyWan Prime
+## HappyWan and HappyWan Prime cloud API
 
-Install the shared `scripts/asset_env_setup/cg_video/cloud_api_install.sh`
-dependencies. Configure `DASHSCOPE_API_KEY` in the service environment and
-set `HAPPYWAN_WORKSPACE_ID` and `HAPPYWAN_REGION` to the workspace and Key's
-region. The default region is `cn-beijing`. The wrapper derives the workspace
-endpoint from those values. `--happywan-workspace-id` and `--happywan-region`
-override them for a CLI run. Configure `GAMEFACTORY3A_API_CACHE` for durable
-recovery across processes. The default is `$XDG_CACHE_HOME/gamefactory3a` or
-`~/.cache/gamefactory3a`.
-
-`--ckpt` takes precedence over `HAPPYWAN_MODEL` (default `happywan`).
+Use an API key from the selected Model Studio workspace and region:
 
 ```bash
+bash scripts/asset_env_setup/cg_video/cloud_api_install.sh
+export DASHSCOPE_API_KEY="your-api-key"
+export HAPPYWAN_WORKSPACE_ID="your-workspace-id"
+export HAPPYWAN_REGION=cn-beijing
+
 python pipeline/assets_gen/gen_cg_video/run.py \
-  --backend happywan --ckpt happywan-prime \
-  --tasks test_data/test_samples/<game_id>/cg_video/cg_tasks.jsonl \
-  --task-id <prime_task_id> --run-id <run_id> --resolution 480P --ratio 16:9
+  --backend happywan \
+  --ckpt happywan-prime \
+  --mode text_to_video \
+  --prompt "A cinematic establishing shot of a floating city." \
+  --duration-sec 5 \
+  --resolution 720P \
+  --ratio 16:9
 ```
 
-Use a new `--run-id` when changing the checkpoint, workspace, or generation
-inputs for a published task. CLI writes to the same run and task can replace
-`video.mp4` at its existing media URL. Finish generation before serving the
-run. Legacy `--out-dir` writes a flat `<task_id>.mp4` without task metadata.
-
-The API accepts 2–45 whole seconds, `480P`, `720P`, or `1080P` (default),
-and adaptive or fixed supported ratios. `--no-generate-audio` disables the
-output audio track. `--watermark` adds a watermark. The shared `seed` is
-recorded as ignored by HappyWan. Reference-only mode uses `Image 1`, `Image 2`,
-and so on in the order of `reference_image_paths`.
-
-If polling or download fails, rerun with the same workspace, checkpoint,
-effective request and cache directory. The existing task is queried within its
-24-hour window. If submission acceptance is uncertain or a task expires,
-inspect the checkpoint and provider task history before authorizing another
-paid submission.
-
-Browser Serving uses the task's `model` unless `backend` selects a checkpoint.
-Use `A3GAME_BROWSER_CG_VIDEO_PREBUILT_ONLY=1` to serve matching clips. Live
-generation requires `A3GAME_BROWSER_CG_VIDEO_ALLOW_CLOUD=1`. `options.reuse: false`
-bypasses the stored clip lookup, while the identical provider request can still
-use the local response cache.
+`--ckpt` overrides `HAPPYWAN_MODEL` (default `happywan`). Both models accept
+2–45 whole seconds at 480P, 720P, or 1080P (default). Use `--ratio` for text
+and reference-image tasks. First-frame and first/last-frame tasks always use
+`adaptive`. Reference mode accepts images only. Use `--no-generate-audio` to
+disable audio and `--watermark` to add a watermark. The shared seed is recorded
+as ignored.
 
 ## MiniMax H3 / Hailuo 2.3
 
@@ -392,15 +371,9 @@ python test/harness/smoke.py --kind cg_video --backend minimax-h3
 python test/harness/smoke.py --kind cg_video --backend happywan
 ```
 
-`test/test_cg_video_gen.py` includes offline HappyWan tests and an opt-in
-generation test. To run only the offline tests with mocked HTTP requests:
-
-```bash
-python -m unittest test.test_cg_video_gen.TestHappyWanOffline
-```
-
-For real API or local checkpoint generation, explicitly select the backend,
-runtime, task file, output directory, and cache. A paid Seedance example:
+Use `<REPO_PATH>/test/test_cg_video_gen.py` for real API or local checkpoint generation only
+after explicitly selecting backend, runtime, task file, output directory, and
+cache. A paid Seedance example:
 
 ```bash
 export ARK_API_KEY="your-api-key"
@@ -411,7 +384,7 @@ export GAMEFACTORY3A_API_CACHE=/absolute/path/to/api_cache
 python test/test_cg_video_gen.py
 ```
 
-The generation test validates tasks before contacting a provider. Set
+The test validates tasks before contacting a provider. Set
 `CG_VIDEO_TEST_TASK_ID=<task_id>` to reproduce one row. Do not enable paid tests
 in CI or run all modes just to validate a code change.
 

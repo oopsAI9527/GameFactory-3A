@@ -107,19 +107,18 @@ class GenCGVideoOperator:
                 loaded.append(opened.convert("RGB").copy())
         return tuple(loaded)
 
-    @classmethod
-    def build_request(cls, inp: dict) -> VideoGenerationInput:
+    def _build_request(self, inp: dict) -> VideoGenerationInput:
         """Normalize one task dict into the existing shared model input type."""
         return VideoGenerationInput(
             mode=inp.get("mode", VideoGenerationMode.TEXT_TO_VIDEO),
             prompt=inp.get("prompt", ""),
             duration_sec=inp.get("duration_sec", 5),
             seed=inp.get("seed", 42),
-            first_frame=cls._load_image_value(
+            first_frame=self._load_image_value(
                 inp, "first_frame", "first_frame_path"
             ),
-            last_frame=cls._load_image_value(inp, "last_frame", "last_frame_path"),
-            reference_images=cls._load_reference_images(inp),
+            last_frame=self._load_image_value(inp, "last_frame", "last_frame_path"),
+            reference_images=self._load_reference_images(inp),
         )
 
     def _resolve_out_path(self, inp: dict, task_id: str) -> tuple[str, Path, Path]:
@@ -133,15 +132,14 @@ class GenCGVideoOperator:
         )
         return game_id, task_dir, task_dir / VIDEO_FILENAME
 
-    def run(self, inp: dict, *, request: VideoGenerationInput | None = None) -> dict:
-        """Generate one video, optionally from inputs already loaded by Serving."""
+    def run(self, inp: dict) -> dict:
+        """Generate one video from a task dictionary and return artifact metadata."""
         if not isinstance(inp, dict):
             raise TypeError(f"inp must be a dict, not {type(inp).__name__}")
 
         task_id = str(inp.get("task_id", f"task_{int(time.time())}"))
         game_id, task_dir, output_path = self._resolve_out_path(inp, task_id)
-        if request is None:
-            request = self.build_request(inp)
+        request = self._build_request(inp)
 
         t0 = time.time()
         video_path = self.model.infer_and_save(
