@@ -21,6 +21,7 @@ from typing import Any, Optional
 
 from PIL import Image
 
+from common import paths
 from models.gen_cg_video.utils import VideoGenerationInput, VideoGenerationMode
 
 TASK_KIND = "cg_video"
@@ -63,8 +64,6 @@ class GenCGVideoOperator:
         if not isinstance(path_value, (str, Path)):
             raise TypeError(f"{path_key} must be a local path string")
 
-        from pipeline.common import paths
-
         path = paths.resolve_input_path(path_value)
         if not path.is_file():
             raise FileNotFoundError(f"{path_key} does not exist: {path}")
@@ -94,8 +93,6 @@ class GenCGVideoOperator:
             return ()
         if isinstance(path_values, (str, Path)) or not isinstance(path_values, (list, tuple)):
             raise TypeError("reference_image_paths must be a list or tuple of paths")
-
-        from pipeline.common import paths
 
         loaded = []
         for index, value in enumerate(path_values):
@@ -129,8 +126,6 @@ class GenCGVideoOperator:
             game_id = str(inp.get("game_id") or inp.get("game") or "")
             return game_id, self.output_dir, self.output_dir / f"{task_id}.mp4"
 
-        from pipeline.common import paths
-
         game_id = paths.infer_game_id(inp, fallback=self.default_game_id)
         task_dir = paths.task_output_dir(
             game_id, TASK_KIND, task_id, run_id=self.run_id
@@ -163,8 +158,6 @@ class GenCGVideoOperator:
         }
 
         if self.output_dir is None:
-            from pipeline.common import paths
-
             meta = {
                 **result,
                 "run_id": self.run_id,

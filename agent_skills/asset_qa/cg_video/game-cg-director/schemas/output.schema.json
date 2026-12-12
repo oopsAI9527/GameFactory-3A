@@ -27,7 +27,7 @@
         "reference_to_video"
       ]
     },
-    "model": {"enum": ["h3", "seedance"]},
+    "model": {"enum": ["h3", "seedance", "happywan", "happywan-prime"]},
     "scene": {"enum": ["opening", "cutscene", "ultimate", "promo"]},
     "duration_sec": {"type": "number", "exclusiveMinimum": 0},
     "aspect_ratio": {

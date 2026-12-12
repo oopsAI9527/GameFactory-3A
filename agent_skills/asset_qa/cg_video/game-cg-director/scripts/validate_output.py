@@ -88,9 +88,10 @@ def load_json(path: Path) -> Any:
 
 
 def load_model_checks(model: str) -> dict[str, Any]:
-    profile_path = SKILL_DIR / "models" / f"{model}.md"
+    profile = "happywan" if model == "happywan-prime" else model
+    profile_path = SKILL_DIR / "models" / f"{profile}.md"
     if not profile_path.is_file():
-        raise ValueError(f"model profile not found: models/{model}.md")
+        raise ValueError(f"model profile not found: models/{profile}.md")
     match = MACHINE_BLOCK.search(profile_path.read_text(encoding="utf-8"))
     if not match:
         raise ValueError(f"model profile has no machine-checks block: {profile_path.name}")
@@ -100,9 +101,9 @@ def load_model_checks(model: str) -> dict[str, Any]:
         raise ValueError(
             f"invalid machine-checks JSON in {profile_path.name}: {exc.msg}"
         ) from exc
-    if checks.get("model") != model:
+    if checks.get("model") != profile:
         raise ValueError(
-            f"model profile mismatch: expected {model!r}, got {checks.get('model')!r}"
+            f"model profile mismatch: expected {profile!r}, got {checks.get('model')!r}"
         )
     return checks
 

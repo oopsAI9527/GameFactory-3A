@@ -110,8 +110,11 @@ when a JSONL contains mixed execution configurations:
 |---|---|
 | `h3` | `--backend minimax-h3 --minimax-runtime local --ckpt Comfy-Org/MiniMax-H3` |
 | `seedance` | `--backend seedance` |
+| `happywan` | `--backend happywan --ckpt happywan` |
+| `happywan-prime` | `--backend happywan --ckpt happywan-prime` |
 
-Pass Seedance aspect ratio with `--ratio`. For local H3, translate the ratio to
+Pass the task's aspect ratio with `--ratio` for Seedance and for HappyWan text-to-video
+or reference-image tasks. For local H3, translate the ratio to
 an explicitly selected `--width` and `--height` supported by the installation;
 do not silently ignore the envelope value. Then run the standard pipeline with
 an explicit task file and run ID:
@@ -124,8 +127,8 @@ python pipeline/assets_gen/gen_cg_video/run.py \
   <backend-and-format-options>
 ```
 
-Video and audio references may be authored now, but the current Operator blocks
-their execution until future support is implemented. The current pipeline
+Video and audio references may be authored where the model profile allows
+them, but the current Operator does not pass them to the model. The current pipeline
 produces one `video.mp4` per task; assembling several clips into one edited
 master is a separate post-production step.
 
@@ -147,6 +150,7 @@ rather than silently routing the request to a different model.
 | Backend/runtime | Text | First frame | First + last | Reference images | Best fit |
 |---|---:|---:|---:|---:|---|
 | Seedance 2.0 cloud API | yes | yes | yes | yes | High-quality cloud generation across all shared modes |
+| HappyWan and HappyWan Prime cloud API | yes | yes | yes | yes | Cloud generation through Alibaba Cloud Model Studio |
 | MiniMax Hailuo 2.3 API | yes | yes | no | no | Cloud T2V and I2V only |
 | MiniMax H3 local / ComfyUI | yes | yes | yes | yes | Local controlled generation with substantial hardware and storage |
 
@@ -161,9 +165,10 @@ is the most expensive asset type here and is billed per generated second, so
 before the first call **pause and follow *Paid cloud backend* in
 `<REPO_PATH>/agent_skills/asset_qa/README.md`**: send the purchase/API-key page
 (<https://console.volcengine.com/ark> for Seedance,
+<https://modelstudio.console.alibabacloud.com/> for HappyWan,
 <https://platform.minimax.io/user-center/basic-information/interface-key> for
 MiniMax), state the estimated cost as clips × duration × resolution including
-retries, ask the user to buy access and supply `ARK_API_KEY` or
+retries, ask the user to buy access and supply `ARK_API_KEY`, `DASHSCOPE_API_KEY`, or
 `MINIMAX_API_KEY`, and wait for an explicit answer.
 
 ## Common CLI usage
@@ -275,6 +280,33 @@ python pipeline/assets_gen/gen_cg_video/run.py \
   --prompt "A cinematic establishing shot of a floating city."
 ```
 
+## HappyWan and HappyWan Prime cloud API
+
+Use an API key from the selected Model Studio workspace and region:
+
+```bash
+bash scripts/asset_env_setup/cg_video/cloud_api_install.sh
+export DASHSCOPE_API_KEY="your-api-key"
+export HAPPYWAN_WORKSPACE_ID="your-workspace-id"
+export HAPPYWAN_REGION=cn-beijing
+
+python pipeline/assets_gen/gen_cg_video/run.py \
+  --backend happywan \
+  --ckpt happywan-prime \
+  --mode text_to_video \
+  --prompt "A cinematic establishing shot of a floating city." \
+  --duration-sec 5 \
+  --resolution 720P \
+  --ratio 16:9
+```
+
+`--ckpt` overrides `HAPPYWAN_MODEL` (default `happywan`). Both models accept
+2–45 whole seconds at 480P, 720P, or 1080P (default). Use `--ratio` for text
+and reference-image tasks. First-frame and first/last-frame tasks always use
+`adaptive`. Reference mode accepts images only. Use `--no-generate-audio` to
+disable audio and `--watermark` to add a watermark. The shared seed is recorded
+as ignored.
+
 ## MiniMax H3 / Hailuo 2.3
 
 ### API runtime
@@ -336,6 +368,7 @@ Run a free contract check first:
 ```bash
 python test/harness/smoke.py --kind cg_video --backend seedance
 python test/harness/smoke.py --kind cg_video --backend minimax-h3
+python test/harness/smoke.py --kind cg_video --backend happywan
 ```
 
 Use `<REPO_PATH>/test/test_cg_video_gen.py` for real API or local checkpoint generation only
